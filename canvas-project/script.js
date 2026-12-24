@@ -56,7 +56,15 @@ const LEVELS = [
 // DOM references
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
+const startScreenEl = document.getElementById("startScreen");
+const startGameBtn = document.getElementById("startGameBtn");
+const startLevelBtnsEl = document.getElementById("startLevelBtns");
+const homeBtn = document.getElementById("homeBtn");
 const levelTabsEl = document.getElementById("levelTabs");
+const hudLevelEl = document.getElementById("hudLevel");
+const stepCounterEl = document.getElementById("stepCounter");
+const blockProgressFillEl = document.getElementById("blockProgressFill");
+const optimalBadgeEl = document.getElementById("optimalBadge");
 const levelTitleEl = document.getElementById("levelTitle");
 const levelGoalEl = document.getElementById("levelGoal");
 const gemCounterEl = document.getElementById("gemCounter");
@@ -90,6 +98,7 @@ let activeRepeatId = null; // Repeat block currently receiving added blocks
 let activeStepId = null;   // Block currently highlighted during execution
 let isRunning = false;
 let runToken = 0;
+let stepsTaken = 0;
 let collectedGems = new Set();
 let particles = [];
 let shakeTime = 0;
@@ -169,10 +178,11 @@ function loadLevel(index) {
   activeStepId = null;
   resetRobot(true);
   renderLevelTabs();
+  renderStartLevels();
   renderPalette();
   renderProgram();
   updateLevelHeader();
-  setStatus("idle", "Add coding blocks, then press Run.");
+  setStatus("idle", "Add coding blocks, then press Start.");
 }
 
 function resetRobot(silent = false) {
@@ -184,6 +194,7 @@ function resetRobot(silent = false) {
   robot.renderY = level.start.y;
   robot.renderAngle = DIRECTIONS[level.start.dir].angle;
   robot.status = "idle";
+  stepsTaken = 0;
   collectedGems = new Set();
   particles = [];
   activeStepId = null;
@@ -192,7 +203,7 @@ function resetRobot(silent = false) {
   winOverlayEl.hidden = true;
   updateStats();
   if (!silent) {
-    setStatus("idle", "Robot reset. Edit your blocks or press Run.");
+    setStatus("idle", "Robot restarted. Edit your blocks or press Start.");
   }
 }
 
@@ -200,7 +211,7 @@ function stopExecution() {
   runToken += 1;
   isRunning = false;
   activeStepId = null;
-  runBtn.textContent = "▶ Run";
+  runBtn.textContent = "▶ Start";
   runBtn.classList.remove("stop-mode");
   resetBtn.disabled = false;
   clearBtn.disabled = false;
@@ -210,26 +221,54 @@ function stopExecution() {
 
 function updateLevelHeader() {
   const level = getLevel();
+  hudLevelEl.textContent = `${level.id} · ${level.name}`;
   levelTitleEl.textContent = `Level ${level.id} — ${level.name}`;
   levelGoalEl.textContent = level.goalText;
-  const hasGems = level.gems.length > 0;
-  gemCounterEl.hidden = !hasGems;
-  gemLegendEl.hidden = !hasGems;
+  optimalBadgeEl.textContent = `Optimal: ${level.optimalBlocks}`;
+  gemLegendEl.hidden = level.gems.length === 0;
   updateStats();
 }
 
 function updateStats() {
   const level = getLevel();
   const used = countBlocks();
-  blockCounterEl.textContent = `Blocks: ${used} / ${level.maxBlocks}`;
+  const pct = Math.min(100, Math.round((used / level.maxBlocks) * 100));
+  blockCounterEl.textContent = `${used} / ${level.maxBlocks}`;
   blockCounterEl.classList.toggle("at-limit", used >= level.maxBlocks);
+  blockProgressFillEl.style.width = `${pct}%`;
+  blockProgressFillEl.classList.toggle("at-limit", used >= level.maxBlocks);
+  stepCounterEl.textContent = String(stepsTaken);
+  gemCounterEl.textContent =
+    level.gems.length > 0 ? `💎 ${collectedGems.size} / ${level.gems.length}` : "—";
+}
 
-  if (level.gems.length > 0) {
-    gemCounterEl.textContent = `💎 ${collectedGems.size} / ${level.gems.length}`;
+function showStartScreen() {
+  stopExecution();
+  startScreenEl.classList.remove("hidden");
+  renderStartLevels();
+}
+
+function startGame(levelIndex = currentLevelIndex) {
+  startScreenEl.classList.add("hidden");
+  if (levelIndex !== currentLevelIndex) {
+    loadLevel(levelIndex);
   }
 }
 
 // UI rendering
+function renderStartLevels() {
+  startLevelBtnsEl.innerHTML = "";
+  LEVELS.forEach((level, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "start-level-btn";
+    const done = completedLevels.has(level.id) ? " ✓" : "";
+    btn.innerHTML = `Level ${level.id}${done}<small>${level.name}</small>`;
+    btn.addEventListener("click", () => startGame(idx));
+    startLevelBtnsEl.appendChild(btn);
+  });
+}
+
 function renderLevelTabs() {
   levelTabsEl.innerHTML = "";
   LEVELS.forEach((level, idx) => {
@@ -238,7 +277,8 @@ function renderLevelTabs() {
     btn.className = "level-tab";
     if (idx === currentLevelIndex) btn.classList.add("active");
     if (completedLevels.has(level.id)) btn.classList.add("completed");
-    btn.textContent = `L${level.id}: ${level.name}`;
+    btn.textContent = `Level ${level.id}`;
+    btn.title = `Level ${level.id}: ${level.name}`;
     btn.addEventListener("click", () => {
       if (idx !== currentLevelIndex) loadLevel(idx);
     });
@@ -549,6 +589,8 @@ async function executeBlockList(list, token) {
     }
 
     activeStepId = block.id;
+    stepsTaken += 1;
+    updateStats();
     renderProgram();
 
     if (block.type === "forward") {
@@ -633,6 +675,8 @@ async function runProgram() {
 }
 
 // Event listeners
+startGameBtn.addEventListener("click", () => startGame(currentLevelIndex));
+homeBtn.addEventListener("click", showStartScreen);
 runBtn.addEventListener("click", runProgram);
 
 resetBtn.addEventListener("click", () => {
