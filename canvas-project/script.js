@@ -34,6 +34,7 @@ const LEVELS = [
     allowedBlocks: ["forward", "left", "right"],
     maxBlocks: 10,
     optimalBlocks: 7,
+    timeLimit: 60,
   },
   {
     id: 2,
@@ -59,6 +60,7 @@ const LEVELS = [
     allowedBlocks: ["forward", "left", "right", "pickup", "repeat"],
     maxBlocks: 7,
     optimalBlocks: 6,
+    timeLimit: 90,
   },
 ];
 
@@ -72,6 +74,8 @@ const homeBtn = document.getElementById("homeBtn");
 const levelTabsEl = document.getElementById("levelTabs");
 const hudLevelEl = document.getElementById("hudLevel");
 const stepCounterEl = document.getElementById("stepCounter");
+const timerCounterEl = document.getElementById("timerCounter");
+const scoreCounterEl = document.getElementById("scoreCounter");
 const blockProgressFillEl = document.getElementById("blockProgressFill");
 const optimalBadgeEl = document.getElementById("optimalBadge");
 const levelTitleEl = document.getElementById("levelTitle");
@@ -114,6 +118,9 @@ let activeStepId = null;   // Block currently highlighted during execution
 let isRunning = false;
 let runToken = 0;
 let stepsTaken = 0;
+let timeRemaining = 60;
+let timerActive = false;
+let levelScores = {};
 let dragState = null;      // Active drag-and-drop payload
 let collectedGems = new Set();
 let particles = [];
@@ -283,6 +290,8 @@ function loadLevel(index) {
   program = [];
   activeRepeatId = null;
   activeStepId = null;
+  timeRemaining = getLevel().timeLimit;
+  timerActive = !startScreenEl.classList.contains("hidden");
   resetRobot(true);
   renderLevelTabs();
   renderStartLevels();
@@ -350,10 +359,20 @@ function updateStats() {
   stepCounterEl.textContent = String(stepsTaken);
   gemCounterEl.textContent =
     level.gems.length > 0 ? `💎 ${collectedGems.size} / ${level.gems.length}` : "—";
+
+  const secs = Math.max(0, Math.ceil(timeRemaining));
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  timerCounterEl.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  timerCounterEl.classList.toggle("time-low", secs <= 10);
+
+  const totalScore = Object.values(levelScores).reduce((sum, val) => sum + val, 0);
+  scoreCounterEl.textContent = String(totalScore);
 }
 
 function showStartScreen() {
   stopExecution();
+  timerActive = false;
   startScreenEl.classList.remove("hidden");
   renderStartLevels();
 }
@@ -362,6 +381,8 @@ function startGame(levelIndex = currentLevelIndex) {
   startScreenEl.classList.add("hidden");
   if (levelIndex !== currentLevelIndex) {
     loadLevel(levelIndex);
+  } else {
+    timerActive = true;
   }
 }
 
@@ -762,15 +783,24 @@ function winRun() {
   const level = getLevel();
   const used = countBlocks();
   robot.status = "won";
+  timerActive = false;
   completedLevels.add(level.id);
+
+  const basePoints = 100;
+  const timeBonus = Math.max(0, Math.round(timeRemaining)) * 2;
+  const efficiencyBonus = used <= level.optimalBlocks ? 50 : 0;
+  const earned = basePoints + timeBonus + efficiencyBonus;
+  levelScores[level.id] = Math.max(levelScores[level.id] || 0, earned);
+  updateStats();
+
   spawnParticles(level.goal.x, level.goal.y, "#34d399", 26);
   spawnParticles(level.goal.x, level.goal.y, "#38bdf8", 16);
-  setStatus("won", `Level ${level.id} complete in ${used} blocks!`);
+  setStatus("won", `Level ${level.id} complete! +${earned} pts`);
 
   winTitleEl.textContent = used <= level.optimalBlocks ? "Optimal Solution!" : "Level Complete!";
-  winSummaryEl.textContent = `You solved "${level.name}" using ${used} block${
+  winSummaryEl.textContent = `Solved "${level.name}" in ${used} block${
     used === 1 ? "" : "s"
-  } (optimal: ${level.optimalBlocks}).`;
+  } (optimal: ${level.optimalBlocks}). Earned ${earned} pts (+${timeBonus} time, +${efficiencyBonus} efficiency).`;
 
   const hasNext = currentLevelIndex < LEVELS.length - 1;
   nextLevelBtn.hidden = !hasNext;
@@ -950,6 +980,8 @@ toggleTutorialBtn.addEventListener("click", () => {
 });
 
 replayBtn.addEventListener("click", () => {
+  timeRemaining = getLevel().timeLimit;
+  timerActive = true;
   resetRobot(false);
 });
 
@@ -1292,6 +1324,21 @@ function drawScene(now, dt) {
 function gameLoop(now) {
   const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
   lastFrameTime = now;
+
+  if (timerActive && robot.status !== "won") {
+    const prevSec = Math.ceil(timeRemaining);
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    const nextSec = Math.ceil(timeRemaining);
+    if (nextSec !== prevSec) {
+      updateStats();
+    }
+    if (timeRemaining <= 0) {
+      timerActive = false;
+      if (isRunning) stopExecution();
+      setStatus("error", "Time's up! Press Restart to try again.");
+    }
+  }
+
   drawScene(now, dt);
   requestAnimationFrame(gameLoop);
 }
