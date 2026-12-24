@@ -754,12 +754,22 @@ function drawScene(now, dt) {
     ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
   }
 
-  // Board backdrop
-  drawRoundedRect(offsetX - 8, offsetY - 8, cell * level.cols + 16, cell * level.rows + 16, 14);
+  // Arena outer boundary & backdrop
+  const arenaX = offsetX - 8;
+  const arenaY = offsetY - 8;
+  const arenaW = cell * level.cols + 16;
+  const arenaH = cell * level.rows + 16;
+  drawRoundedRect(arenaX, arenaY, arenaW, arenaH, 14);
   ctx.fillStyle = "#162033";
   ctx.fill();
-  ctx.strokeStyle = "#263554";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Inner boundary inset
+  drawRoundedRect(offsetX - 2, offsetY - 2, cell * level.cols + 4, cell * level.rows + 4, 10);
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   // Subtle coordinate labels
@@ -798,6 +808,10 @@ function drawScene(now, dt) {
         ctx.setLineDash([4, 4]);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        ctx.fillStyle = "rgba(125, 211, 252, 0.85)";
+        ctx.font = `700 ${Math.max(9, Math.round(cell * 0.13))}px system-ui, sans-serif`;
+        ctx.fillText("START", x + cell / 2, y + cell - 11);
       }
 
       // Goal tile
