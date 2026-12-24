@@ -902,6 +902,11 @@ async function runProgram() {
     return;
   }
 
+  if (timeRemaining <= 0) {
+    setStatus("warn", "Time's up! Press ↺ Restart to reset the timer.");
+    return;
+  }
+
   if (program.length === 0) {
     setStatus("warn", "Add at least one coding block before running.");
     return;
@@ -971,6 +976,10 @@ clearBtn.addEventListener("click", () => {
   if (isRunning) return;
   program = [];
   activeRepeatId = null;
+  if (timeRemaining <= 0) {
+    timeRemaining = getLevel().timeLimit;
+    timerActive = true;
+  }
   resetRobot(true);
   renderPalette();
   renderProgram();
