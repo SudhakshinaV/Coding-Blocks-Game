@@ -20,6 +20,7 @@ const LEVELS = [
     id: 1,
     name: "First Steps",
     goalText: "Guide the robot around the walls to the green goal.",
+    tutorialTip: "Tutorial: Click or drag Move Forward, Turn Left, and Turn Right into the Program Queue, then press ▶ Start.",
     cols: 5,
     rows: 5,
     start: { x: 0, y: 3, dir: 1 },
@@ -37,6 +38,7 @@ const LEVELS = [
     id: 2,
     name: "Loop & Collect",
     goalText: "Use Repeat loops to grab the gem, then reach the goal.",
+    tutorialTip: "Tip: Add Repeat N×, place Move Forward inside it, exit Repeat, and use Pick Up on the purple gem.",
     cols: 6,
     rows: 6,
     start: { x: 0, y: 4, dir: 1 },
@@ -79,6 +81,7 @@ const resetBtn = document.getElementById("resetBtn");
 const clearBtn = document.getElementById("clearBtn");
 const statusBarEl = document.getElementById("statusBar");
 const statusTextEl = document.getElementById("statusText");
+const tutorialTipEl = document.getElementById("tutorialTip");
 const winOverlayEl = document.getElementById("winOverlay");
 const winTitleEl = document.getElementById("winTitle");
 const winSummaryEl = document.getElementById("winSummary");
@@ -301,6 +304,8 @@ function updateLevelHeader() {
   hudLevelEl.textContent = `${level.id} · ${level.name}`;
   levelTitleEl.textContent = `Level ${level.id} — ${level.name}`;
   levelGoalEl.textContent = level.goalText;
+  tutorialTipEl.textContent = level.tutorialTip || "";
+  tutorialTipEl.hidden = !level.tutorialTip;
   optimalBadgeEl.textContent = `Optimal: ${level.optimalBlocks}`;
   gemLegendEl.hidden = level.gems.length === 0;
   updateStats();
