@@ -3,13 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canvas Project</title>
+  <title>RoboBlocks</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="canvas" width="800" height="600">
-    Your browser does not support the HTML5 Canvas element.
-  </canvas>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🤖</span>
+        <div>
+          <h1>RoboBlocks</h1>
+          <p class="subtitle">Visual Coding Puzzle Game</p>
+        </div>
+      </div>
+
+      <nav class="level-tabs" id="levelTabs" aria-label="Level selection"></nav>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-panel">
+        <div class="level-info">
+          <div>
+            <h2 id="levelTitle">Level 1 — First Steps</h2>
+            <p id="levelGoal" class="level-goal"></p>
+          </div>
+          <div class="stats">
+            <span class="stat-pill" id="gemCounter" hidden>💎 0 / 0</span>
+            <span class="stat-pill" id="blockCounter">Blocks: 0 / 10</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="canvas" width="540" height="540">
+            Your browser does not support the HTML5 Canvas element.
+          </canvas>
+
+          <div class="overlay" id="winOverlay" hidden>
+            <div class="overlay-card">
+              <div class="overlay-badge">✓ Level Complete</div>
+              <h3 id="winTitle">Great job!</h3>
+              <p id="winSummary"></p>
+              <div class="overlay-actions">
+                <button class="btn btn-secondary" id="replayBtn" type="button">Replay</button>
+                <button class="btn btn-primary" id="nextLevelBtn" type="button">Next Level</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-bar" id="statusBar" data-state="idle">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">Add coding blocks, then press Run.</span>
+        </div>
+
+        <div class="legend" aria-label="Tile legend">
+          <span><i class="swatch swatch-start"></i>Start</span>
+          <span><i class="swatch swatch-goal"></i>Goal</span>
+          <span><i class="swatch swatch-wall"></i>Wall</span>
+          <span id="gemLegend" hidden><i class="swatch swatch-gem"></i>Gem</span>
+        </div>
+      </section>
+
+      <aside class="coding-panel">
+        <section class="panel-card">
+          <div class="panel-header">
+            <h3>Coding Blocks</h3>
+            <span class="hint" id="targetHint">Appending to Main Queue</span>
+          </div>
+          <div class="palette" id="palette"></div>
+        </section>
+
+        <section class="panel-card queue-card">
+          <div class="panel-header">
+            <h3>Program Queue</h3>
+            <button class="btn-link" id="clearTargetBtn" type="button" hidden>Exit Repeat</button>
+          </div>
+          <div class="program-queue" id="programQueue"></div>
+        </section>
+
+        <div class="controls">
+          <button class="btn btn-run" id="runBtn" type="button">▶ Run</button>
+          <button class="btn btn-secondary" id="resetBtn" type="button">↺ Reset</button>
+          <button class="btn btn-danger" id="clearBtn" type="button">✕ Clear</button>
+        </div>
+      </aside>
+    </main>
+  </div>
 
   <script src="script.js"></script>
 </body>
