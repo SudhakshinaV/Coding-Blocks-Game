@@ -103,6 +103,9 @@ const winTitleEl = document.getElementById("winTitle");
 const winSummaryEl = document.getElementById("winSummary");
 const replayBtn = document.getElementById("replayBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
+const loseOverlayEl = document.getElementById("loseOverlay");
+const loseSummaryEl = document.getElementById("loseSummary");
+const retryBtn = document.getElementById("retryBtn");
 
 if (!ctx) {
   throw new Error("Could not initialize 2D canvas context.");
@@ -317,6 +320,7 @@ function resetRobot(silent = false) {
   shakeTime = 0;
   errorFlash = 0;
   winOverlayEl.hidden = true;
+  loseOverlayEl.hidden = true;
   updateStats();
   if (!silent) {
     setStatus("idle", "Robot restarted. Edit your blocks or press Start.");
@@ -776,6 +780,8 @@ function failRun(message) {
   shakeTime = 0.35;
   errorFlash = 0.45;
   setStatus("error", message);
+  loseSummaryEl.textContent = message;
+  loseOverlayEl.hidden = false;
   stopExecution();
 }
 
@@ -981,6 +987,14 @@ toggleTutorialBtn.addEventListener("click", () => {
 
 replayBtn.addEventListener("click", () => {
   timeRemaining = getLevel().timeLimit;
+  timerActive = true;
+  resetRobot(false);
+});
+
+retryBtn.addEventListener("click", () => {
+  if (timeRemaining <= 0) {
+    timeRemaining = getLevel().timeLimit;
+  }
   timerActive = true;
   resetRobot(false);
 });
@@ -1335,7 +1349,10 @@ function gameLoop(now) {
     if (timeRemaining <= 0) {
       timerActive = false;
       if (isRunning) stopExecution();
-      setStatus("error", "Time's up! Press Restart to try again.");
+      const msg = "Time's up! Press Retry to try again.";
+      setStatus("error", msg);
+      loseSummaryEl.textContent = msg;
+      loseOverlayEl.hidden = false;
     }
   }
 

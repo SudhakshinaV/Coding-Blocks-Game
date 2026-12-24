@@ -447,6 +447,15 @@ body {
   margin-bottom: 10px;
 }
 
+.overlay-card.lose-card {
+  border-color: var(--danger);
+}
+
+.overlay-badge.lose-badge {
+  color: #450a0a;
+  background: var(--danger);
+}
+
 .overlay-card h3 {
   font-size: 22px;
   margin-bottom: 6px;
