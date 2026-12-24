@@ -53,6 +53,7 @@ const LEVELS = [
     hazards: [
       { x: 1, y: 3 },
       { x: 2, y: 5 },
+      { x: 2, y: 4, period: 2, activeOn: 1 },
     ],
     gems: [{ x: 4, y: 4 }],
     allowedBlocks: ["forward", "left", "right", "pickup", "repeat"],
@@ -154,8 +155,19 @@ function isWall(level, x, y) {
   return level.walls.some((w) => w.x === x && w.y === y);
 }
 
-function isHazard(level, x, y) {
-  return Array.isArray(level.hazards) && level.hazards.some((h) => h.x === x && h.y === y);
+function isHazardActive(hazard, step = stepsTaken) {
+  if (!hazard.period) return true;
+  return step % hazard.period === (hazard.activeOn ?? 0);
+}
+
+function getHazardAt(level, x, y) {
+  if (!Array.isArray(level.hazards)) return null;
+  return level.hazards.find((h) => h.x === x && h.y === y) || null;
+}
+
+function isHazard(level, x, y, step = stepsTaken) {
+  const hazard = getHazardAt(level, x, y);
+  return hazard ? isHazardActive(hazard, step) : false;
 }
 
 function hasUncollectedGem(level, x, y) {
@@ -812,8 +824,8 @@ async function executeBlockList(list, token) {
         failRun("Robot hit a wall!");
         return "ended";
       }
-      if (isHazard(level, nx, ny)) {
-        failRun("Robot stepped on a hazard!");
+      if (isHazard(level, nx, ny, stepsTaken)) {
+        failRun("Robot stepped on an active hazard!");
         return "ended";
       }
       robot.x = nx;
@@ -1078,22 +1090,39 @@ function drawScene(now, dt) {
         ctx.fillText("★", cx, cy + 1);
       }
 
-      // Hazard tile
-      if (isHazard(level, c, r)) {
+      // Hazard tile (safe vs unsafe zone)
+      const hazard = getHazardAt(level, c, r);
+      if (hazard) {
         const hx = x + gap + 3;
         const hy = y + gap + 3;
         const hw = cell - (gap + 3) * 2;
-        const pulse = 0.5 + 0.5 * Math.sin(t * 6);
-        drawRoundedRect(hx, hy, hw, hw, 8);
-        ctx.fillStyle = `rgba(248, 113, 113, ${0.18 + pulse * 0.14})`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(248, 113, 113, ${0.65 + pulse * 0.3})`;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        const active = isHazardActive(hazard, stepsTaken);
 
-        ctx.fillStyle = "#fca5a5";
-        ctx.font = `700 ${Math.round(cell * 0.32)}px system-ui, sans-serif`;
-        ctx.fillText("⚠", x + cell / 2, y + cell / 2 + 1);
+        drawRoundedRect(hx, hy, hw, hw, 8);
+        if (active) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+          ctx.fillStyle = `rgba(248, 113, 113, ${0.18 + pulse * 0.14})`;
+          ctx.fill();
+          ctx.strokeStyle = `rgba(248, 113, 113, ${0.65 + pulse * 0.3})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = "#fca5a5";
+          ctx.font = `700 ${Math.round(cell * 0.32)}px system-ui, sans-serif`;
+          ctx.fillText("⚠", x + cell / 2, y + cell / 2 + 1);
+        } else {
+          ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.4)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "rgba(110, 231, 183, 0.75)";
+          ctx.font = `700 ${Math.max(9, Math.round(cell * 0.13))}px system-ui, sans-serif`;
+          ctx.fillText("SAFE", x + cell / 2, y + cell / 2 + 1);
+        }
       }
 
       // Wall tile
