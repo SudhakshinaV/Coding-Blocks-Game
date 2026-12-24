@@ -962,6 +962,8 @@ runBtn.addEventListener("click", runProgram);
 
 resetBtn.addEventListener("click", () => {
   if (isRunning) return;
+  timeRemaining = getLevel().timeLimit;
+  timerActive = true;
   resetRobot(false);
 });
 
