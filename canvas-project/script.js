@@ -99,6 +99,7 @@ const tutorialObjectiveEl = document.getElementById("tutorialObjective");
 const tutorialStepsEl = document.getElementById("tutorialSteps");
 const tutorialBlocksEl = document.getElementById("tutorialBlocks");
 const winOverlayEl = document.getElementById("winOverlay");
+const soundBtn = document.getElementById("soundBtn");
 const winTitleEl = document.getElementById("winTitle");
 const winSummaryEl = document.getElementById("winSummary");
 const replayBtn = document.getElementById("replayBtn");
@@ -125,7 +126,68 @@ let timeRemaining = 60;
 let timerActive = false;
 let levelScores = {};
 let dragState = null;      // Active drag-and-drop payload
+let soundEnabled = true;
+let audioCtx = null;
 let collectedGems = new Set();
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === "step") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.06);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === "turn") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(260, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } else if (type === "pickup") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.09);
+      osc.frequency.setValueAtTime(659, now + 0.18);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } else if (type === "fail") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+  } catch {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
 let particles = [];
 let shakeTime = 0;
 let errorFlash = 0;
@@ -776,6 +838,7 @@ function spawnParticles(gridX, gridY, color, count = 16) {
 }
 
 function failRun(message) {
+  playSound("fail");
   robot.status = "crashed";
   shakeTime = 0.35;
   errorFlash = 0.45;
@@ -786,6 +849,7 @@ function failRun(message) {
 }
 
 function winRun() {
+  playSound("win");
   const level = getLevel();
   const used = countBlocks();
   robot.status = "won";
@@ -866,14 +930,18 @@ async function executeBlockList(list, token) {
       }
       robot.x = nx;
       robot.y = ny;
+      playSound("step");
     } else if (block.type === "left") {
       robot.dir = (robot.dir + 3) % 4;
+      playSound("turn");
     } else if (block.type === "right") {
       robot.dir = (robot.dir + 1) % 4;
+      playSound("turn");
     } else if (block.type === "pickup") {
       if (hasUncollectedGem(level, robot.x, robot.y)) {
         collectedGems.add(posKey(robot.x, robot.y));
         spawnParticles(robot.x, robot.y, "#c084fc", 20);
+        playSound("pickup");
         updateStats();
         setStatus("running", "Gem collected!");
       } else {
@@ -963,6 +1031,10 @@ programQueueEl.addEventListener("drop", (e) => {
 // Event listeners
 startGameBtn.addEventListener("click", () => startGame(currentLevelIndex));
 homeBtn.addEventListener("click", showStartScreen);
+soundBtn.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? "🔊 Sound" : "🔇 Muted";
+});
 runBtn.addEventListener("click", runProgram);
 
 resetBtn.addEventListener("click", () => {

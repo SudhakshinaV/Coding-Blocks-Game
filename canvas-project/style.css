@@ -974,3 +974,21 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 520px) {
+  body {
+    padding: 10px;
+  }
+  .topbar {
+    padding: 10px 12px;
+  }
+  .palette {
+    grid-template-columns: 1fr;
+  }
+  .palette-btn.cat-control {
+    grid-column: span 1;
+  }
+  .controls {
+    grid-template-columns: 1fr;
+  }
+}
