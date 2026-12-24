@@ -29,6 +29,7 @@ const LEVELS = [
       { x: 2, y: 2 },
       { x: 3, y: 3 },
     ],
+    hazards: [],
     gems: [],
     allowedBlocks: ["forward", "left", "right"],
     maxBlocks: 10,
@@ -47,6 +48,11 @@ const LEVELS = [
       { x: 1, y: 2 },
       { x: 2, y: 2 },
       { x: 3, y: 2 },
+      { x: 3, y: 3 },
+    ],
+    hazards: [
+      { x: 1, y: 3 },
+      { x: 2, y: 5 },
     ],
     gems: [{ x: 4, y: 4 }],
     allowedBlocks: ["forward", "left", "right", "pickup", "repeat"],
@@ -146,6 +152,10 @@ function countBlocks(list = program) {
 
 function isWall(level, x, y) {
   return level.walls.some((w) => w.x === x && w.y === y);
+}
+
+function isHazard(level, x, y) {
+  return Array.isArray(level.hazards) && level.hazards.some((h) => h.x === x && h.y === y);
 }
 
 function hasUncollectedGem(level, x, y) {
@@ -802,6 +812,10 @@ async function executeBlockList(list, token) {
         failRun("Robot hit a wall!");
         return "ended";
       }
+      if (isHazard(level, nx, ny)) {
+        failRun("Robot stepped on a hazard!");
+        return "ended";
+      }
       robot.x = nx;
       robot.y = ny;
     } else if (block.type === "left") {
@@ -1062,6 +1076,24 @@ function drawScene(now, dt) {
         ctx.fillStyle = allReady ? "#34d399" : "#94a3b8";
         ctx.font = `700 ${Math.round(cell * 0.34)}px system-ui, sans-serif`;
         ctx.fillText("★", cx, cy + 1);
+      }
+
+      // Hazard tile
+      if (isHazard(level, c, r)) {
+        const hx = x + gap + 3;
+        const hy = y + gap + 3;
+        const hw = cell - (gap + 3) * 2;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+        drawRoundedRect(hx, hy, hw, hw, 8);
+        ctx.fillStyle = `rgba(248, 113, 113, ${0.18 + pulse * 0.14})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(248, 113, 113, ${0.65 + pulse * 0.3})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = `700 ${Math.round(cell * 0.32)}px system-ui, sans-serif`;
+        ctx.fillText("⚠", x + cell / 2, y + cell / 2 + 1);
       }
 
       // Wall tile
