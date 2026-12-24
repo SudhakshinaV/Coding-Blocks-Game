@@ -99,6 +99,7 @@ let activeStepId = null;   // Block currently highlighted during execution
 let isRunning = false;
 let runToken = 0;
 let stepsTaken = 0;
+let dragState = null;      // Active drag-and-drop payload
 let collectedGems = new Set();
 let particles = [];
 let shakeTime = 0;
@@ -145,6 +146,82 @@ function hasUncollectedGem(level, x, y) {
 
 function findRepeatBlock(id) {
   return program.find((b) => b.id === id && b.type === "repeat") || null;
+}
+
+function findBlockLocation(id, list = program, parentRepeatId = null) {
+  for (let i = 0; i < list.length; i++) {
+    const block = list[i];
+    if (block.id === id) {
+      return { list, index: i, block, parentRepeatId };
+    }
+    if (block.type === "repeat") {
+      const nested = findBlockLocation(id, block.body, block.id);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
+function isValidDrop(targetParentRepeatId) {
+  if (!dragState || isRunning) return false;
+  const level = getLevel();
+  if (dragState.source === "palette" && countBlocks() >= level.maxBlocks) {
+    return false;
+  }
+  const dragType = dragState.source === "palette" ? dragState.type : dragState.blockType;
+  if (targetParentRepeatId !== null) {
+    if (dragType === "repeat") return false;
+    if (dragState.source === "queue" && dragState.blockId === targetParentRepeatId) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function clearDropIndicators() {
+  programQueueEl.classList.remove("drag-over", "drag-invalid");
+  document.querySelectorAll(".repeat-body").forEach((el) => {
+    el.classList.remove("drag-over", "drag-invalid");
+  });
+  document.querySelectorAll(".q-block").forEach((el) => {
+    el.classList.remove("drop-before", "drop-after");
+  });
+}
+
+function applyDrop(targetList, targetIndex, targetParentRepeatId) {
+  if (!isValidDrop(targetParentRepeatId)) {
+    const level = getLevel();
+    if (dragState?.source === "palette" && countBlocks() >= level.maxBlocks) {
+      setStatus("warn", `Block limit reached (${level.maxBlocks}). Remove a block first.`);
+    } else {
+      setStatus("warn", "Cannot place a Repeat block inside another Repeat block.");
+    }
+    return;
+  }
+
+  if (dragState.source === "palette") {
+    const newBlock =
+      dragState.type === "repeat"
+        ? { id: nextBlockId++, type: "repeat", count: 3, body: [] }
+        : { id: nextBlockId++, type: dragState.type };
+    targetList.splice(targetIndex, 0, newBlock);
+    if (newBlock.type === "repeat") {
+      activeRepeatId = newBlock.id;
+    }
+  } else if (dragState.source === "queue") {
+    const loc = findBlockLocation(dragState.blockId);
+    if (!loc) return;
+    const [moved] = loc.list.splice(loc.index, 1);
+    let insertAt = targetIndex;
+    if (loc.list === targetList && loc.index < targetIndex) {
+      insertAt -= 1;
+    }
+    targetList.splice(Math.max(0, insertAt), 0, moved);
+  }
+
+  updateStats();
+  renderPalette();
+  renderProgram();
 }
 
 function setStatus(state, message) {
@@ -310,6 +387,20 @@ function renderPalette() {
     btn.innerHTML = `<span class="block-icon">${def.icon}</span><span>${
       type === "repeat" ? "Repeat N×" : def.label
     }</span>`;
+    btn.draggable = !btn.disabled;
+    btn.addEventListener("dragstart", (e) => {
+      if (btn.disabled) {
+        e.preventDefault();
+        return;
+      }
+      dragState = { source: "palette", type };
+      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setData("text/plain", type);
+    });
+    btn.addEventListener("dragend", () => {
+      dragState = null;
+      clearDropIndicators();
+    });
     btn.addEventListener("click", () => addBlock(type));
     paletteEl.appendChild(btn);
   });
@@ -372,11 +463,54 @@ function moveBlock(list, idx, delta) {
   renderProgram();
 }
 
-function createQueueItemElement(block, idx, list, isNested = false) {
+function createQueueItemElement(block, idx, list, isNested = false, parentRepeatId = null) {
   const def = BLOCK_DEFS[block.type];
   const card = document.createElement("div");
   card.className = `q-block cat-${def.category}`;
   card.dataset.blockId = String(block.id);
+  card.draggable = !isRunning;
+
+  card.addEventListener("dragstart", (e) => {
+    if (isRunning) {
+      e.preventDefault();
+      return;
+    }
+    e.stopPropagation();
+    dragState = { source: "queue", blockId: block.id, blockType: block.type };
+    card.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(block.id));
+  });
+
+  card.addEventListener("dragend", (e) => {
+    e.stopPropagation();
+    card.classList.remove("dragging");
+    dragState = null;
+    clearDropIndicators();
+  });
+
+  card.addEventListener("dragover", (e) => {
+    if (!dragState) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearDropIndicators();
+    if (!isValidDrop(parentRepeatId)) return;
+    const rect = card.getBoundingClientRect();
+    const isBefore = e.clientY < rect.top + rect.height / 2;
+    card.classList.add(isBefore ? "drop-before" : "drop-after");
+  });
+
+  card.addEventListener("drop", (e) => {
+    if (!dragState) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = card.getBoundingClientRect();
+    const isBefore = e.clientY < rect.top + rect.height / 2;
+    const targetIndex = isBefore ? idx : idx + 1;
+    clearDropIndicators();
+    applyDrop(list, targetIndex, parentRepeatId);
+    dragState = null;
+  });
 
   if (block.id === activeStepId) card.classList.add("active-step");
   if (block.type === "repeat" && block.id === activeRepeatId && !isRunning) {
@@ -471,6 +605,24 @@ function createQueueItemElement(block, idx, list, isNested = false) {
   if (block.type === "repeat") {
     const bodyEl = document.createElement("div");
     bodyEl.className = "repeat-body";
+
+    bodyEl.addEventListener("dragover", (e) => {
+      if (!dragState) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearDropIndicators();
+      bodyEl.classList.add(isValidDrop(block.id) ? "drag-over" : "drag-invalid");
+    });
+
+    bodyEl.addEventListener("drop", (e) => {
+      if (!dragState) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearDropIndicators();
+      applyDrop(block.body, block.body.length, block.id);
+      dragState = null;
+    });
+
     if (block.body.length === 0) {
       const empty = document.createElement("div");
       empty.className = "repeat-empty";
@@ -478,7 +630,7 @@ function createQueueItemElement(block, idx, list, isNested = false) {
       bodyEl.appendChild(empty);
     } else {
       block.body.forEach((child, cIdx) => {
-        bodyEl.appendChild(createQueueItemElement(child, cIdx, block.body, true));
+        bodyEl.appendChild(createQueueItemElement(child, cIdx, block.body, true, block.id));
       });
     }
     card.appendChild(bodyEl);
@@ -673,6 +825,28 @@ async function runProgram() {
     stopExecution();
   }
 }
+
+// Program queue container drag-and-drop
+programQueueEl.addEventListener("dragover", (e) => {
+  if (!dragState) return;
+  e.preventDefault();
+  clearDropIndicators();
+  programQueueEl.classList.add(isValidDrop(null) ? "drag-over" : "drag-invalid");
+});
+
+programQueueEl.addEventListener("dragleave", (e) => {
+  if (!programQueueEl.contains(e.relatedTarget)) {
+    programQueueEl.classList.remove("drag-over", "drag-invalid");
+  }
+});
+
+programQueueEl.addEventListener("drop", (e) => {
+  if (!dragState) return;
+  e.preventDefault();
+  clearDropIndicators();
+  applyDrop(program, program.length, null);
+  dragState = null;
+});
 
 // Event listeners
 startGameBtn.addEventListener("click", () => startGame(currentLevelIndex));

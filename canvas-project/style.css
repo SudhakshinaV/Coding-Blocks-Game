@@ -618,6 +618,50 @@ body {
   cursor: not-allowed;
 }
 
+.palette-btn[draggable="true"] {
+  cursor: grab;
+}
+
+.palette-btn[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.q-block[draggable="true"] {
+  cursor: grab;
+}
+
+.q-block.dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+}
+
+.program-queue.drag-over {
+  outline: 2px dashed rgba(56, 189, 248, 0.55);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.repeat-body.drag-over {
+  background: rgba(245, 158, 11, 0.1);
+  border-left-color: var(--warning);
+  border-radius: 6px;
+}
+
+.repeat-body.drag-invalid,
+.program-queue.drag-invalid {
+  outline: 2px dashed var(--danger);
+  outline-offset: 3px;
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.q-block.drop-before {
+  box-shadow: inset 0 3px 0 0 var(--accent);
+}
+
+.q-block.drop-after {
+  box-shadow: inset 0 -3px 0 0 var(--accent);
+}
+
 .palette-btn.cat-motion { background: linear-gradient(135deg, #2563eb, var(--motion)); }
 .palette-btn.cat-action { background: linear-gradient(135deg, #7e22ce, var(--action)); }
 .palette-btn.cat-control {
