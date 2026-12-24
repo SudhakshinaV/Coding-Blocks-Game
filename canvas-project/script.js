@@ -8,11 +8,11 @@ const DIRECTIONS = [
 ];
 
 const BLOCK_DEFS = {
-  forward: { label: "Move Forward", icon: "▲", category: "motion" },
-  left: { label: "Turn Left", icon: "↺", category: "motion" },
-  right: { label: "Turn Right", icon: "↻", category: "motion" },
-  pickup: { label: "Pick Up", icon: "◆", category: "action" },
-  repeat: { label: "Repeat", icon: "🔁", category: "control" },
+  forward: { label: "Move Forward", icon: "▲", category: "motion", desc: "Moves the robot 1 tile forward." },
+  left: { label: "Turn Left", icon: "↺", category: "motion", desc: "Rotates the robot 90° counter-clockwise." },
+  right: { label: "Turn Right", icon: "↻", category: "motion", desc: "Rotates the robot 90° clockwise." },
+  pickup: { label: "Pick Up", icon: "◆", category: "action", desc: "Collects a gem on the current tile." },
+  repeat: { label: "Repeat", icon: "🔁", category: "control", desc: "Repeats inner blocks 2–6 times." },
 };
 
 const LEVELS = [
@@ -82,6 +82,11 @@ const clearBtn = document.getElementById("clearBtn");
 const statusBarEl = document.getElementById("statusBar");
 const statusTextEl = document.getElementById("statusText");
 const tutorialTipEl = document.getElementById("tutorialTip");
+const tutorialPanelEl = document.getElementById("tutorialPanel");
+const toggleTutorialBtn = document.getElementById("toggleTutorialBtn");
+const tutorialObjectiveEl = document.getElementById("tutorialObjective");
+const tutorialStepsEl = document.getElementById("tutorialSteps");
+const tutorialBlocksEl = document.getElementById("tutorialBlocks");
 const winOverlayEl = document.getElementById("winOverlay");
 const winTitleEl = document.getElementById("winTitle");
 const winSummaryEl = document.getElementById("winSummary");
@@ -306,6 +311,7 @@ function updateLevelHeader() {
   levelGoalEl.textContent = level.goalText;
   tutorialTipEl.textContent = level.tutorialTip || "";
   tutorialTipEl.hidden = !level.tutorialTip;
+  renderTutorialPanel(level);
   optimalBadgeEl.textContent = `Optimal: ${level.optimalBlocks}`;
   gemLegendEl.hidden = level.gems.length === 0;
   updateStats();
@@ -338,6 +344,37 @@ function startGame(levelIndex = currentLevelIndex) {
 }
 
 // UI rendering
+function renderTutorialPanel(level) {
+  if (level.id !== 1) {
+    tutorialPanelEl.hidden = true;
+    return;
+  }
+  tutorialPanelEl.hidden = false;
+  tutorialObjectiveEl.textContent =
+    "Objective: Program the robot to reach the green ★ goal tile without hitting walls or arena edges.";
+
+  const steps = [
+    "Click or drag blocks from Coding Blocks into the Program Queue.",
+    "Arrange your sequence to steer around the walls.",
+    "Press ▶ Start to run your program and watch the robot move.",
+  ];
+  tutorialStepsEl.innerHTML = "";
+  steps.forEach((text) => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    tutorialStepsEl.appendChild(li);
+  });
+
+  tutorialBlocksEl.innerHTML = "";
+  level.allowedBlocks.forEach((type) => {
+    const def = BLOCK_DEFS[type];
+    const item = document.createElement("div");
+    item.className = "tutorial-block-item";
+    item.innerHTML = `<strong>${def.icon} ${def.label}</strong><span>${def.desc}</span>`;
+    tutorialBlocksEl.appendChild(item);
+  });
+}
+
 function renderStartLevels() {
   startLevelBtnsEl.innerHTML = "";
   LEVELS.forEach((level, idx) => {
@@ -384,6 +421,9 @@ function renderPalette() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `palette-btn cat-${def.category}`;
+    if (level.id === 1 && program.length === 0 && !isRunning) {
+      btn.classList.add("tutorial-highlight");
+    }
     btn.disabled = isRunning || full || (type === "repeat" && Boolean(targetRepeat));
     btn.title =
       type === "repeat" && targetRepeat
@@ -877,6 +917,10 @@ clearTargetBtn.addEventListener("click", () => {
   activeRepeatId = null;
   renderPalette();
   renderProgram();
+});
+
+toggleTutorialBtn.addEventListener("click", () => {
+  tutorialPanelEl.hidden = true;
 });
 
 replayBtn.addEventListener("click", () => {

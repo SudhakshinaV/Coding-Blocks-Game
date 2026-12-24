@@ -522,6 +522,67 @@ body {
   color: #bae6fd;
 }
 
+.tutorial-panel {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.tutorial-panel[hidden] {
+  display: none;
+}
+
+.tutorial-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--accent);
+}
+
+.tutorial-objective {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.tutorial-steps {
+  padding-left: 18px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tutorial-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tutorial-block-item {
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.tutorial-block-item strong {
+  display: block;
+  color: var(--text);
+  font-size: 12px;
+  margin-bottom: 1px;
+}
+
+.palette-btn.tutorial-highlight {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65), 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
 .legend {
   display: flex;
   gap: 14px;
